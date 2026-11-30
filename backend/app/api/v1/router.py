@@ -61,6 +61,38 @@ def recover_robot(
     return result
 
 
+@router.post("/robots/{robot_id}/recover/reject")
+def reject_robot_recovery(robot_id: str):
+    result = orchestrator.reject_recovery(robot_id)
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
+
+
+@router.post("/demo/incident")
+def create_demo_incident():
+    from app.schemas.robot import RobotStatus
+    from app.database.store import save_robot
+
+    robot = fleet.get_robot("RB-009")
+    if robot is None:
+        raise HTTPException(status_code=404, detail="Demo robot RB-009 not found")
+
+    if robot.status not in {RobotStatus.IDLE, RobotStatus.STUCK,
+                            RobotStatus.BLOCKED, RobotStatus.LOW_BATTERY}:
+        raise HTTPException(status_code=409, detail="Demo robot is not available")
+
+    robot = fleet.update_robot(
+        "RB-009",
+        status=RobotStatus.STUCK,
+        health="warning",
+        speed=0,
+        last_event="navigation_timeout",
+    )
+    save_robot(robot)
+    return {"status": "demo_incident_created", "robot_id": "RB-009"}
+
+
 @router.get("/history")
 def get_incident_history():
     return get_saved_incidents()
